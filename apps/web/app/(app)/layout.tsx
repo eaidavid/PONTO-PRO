@@ -3,7 +3,9 @@
 import { abasProduto, BarraNavegacao } from "@ponto-pro/ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useToast } from "@ponto-pro/ui";
+import { medir } from "../../lib/medir";
 import { abaExtraDoPerfil, useEstado } from "../../lib/estado";
 import { agoraEmSaoPaulo, DIAS_TESTE, PLANOS } from "@ponto-pro/core";
 import { ChevronLeft } from "lucide-react";
@@ -43,8 +45,24 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
   const [mais, setMais] = useState(false);
   const [lancar, setLancar] = useState(false);
   const [usado, setUsado] = useState({ lancar: false, mais: false });
+  const { mostrar } = useToast();
+  const conferiuCopia = useRef(false);
   useEffect(() => {
-    if (estado && !estado.perfil) router.replace("/comecar");
+    // banco sem perfil: antes de mandar para o começo, tenta a cópia de segurança do aparelho
+    if (estado && !estado.perfil && !conferiuCopia.current) {
+      conferiuCopia.current = true;
+      void (async () => {
+        const { recuperarCopiaLocal, sumiuSemCopia } = await import("../../lib/copia-local");
+        const r = await recuperarCopiaLocal().catch(() => null);
+        if (r) {
+          medir("dados_recuperados", { registros: r.registros, lancamentos: r.lancamentos });
+          mostrar({ texto: `Seus registros voltaram: ${r.registros === 1 ? "1 dia" : `${r.registros} dias`} e ${r.lancamentos === 1 ? "1 lançamento" : `${r.lancamentos} lançamentos`}.` });
+          return;
+        }
+        if (sumiuSemCopia()) medir("dados_sumiram");
+        router.replace("/comecar");
+      })();
+    }
     // quem já usava antes dos planos começa o teste a partir de hoje
     if (estado?.perfil && !estado.inicioUso) marcarInicioUso(agoraEmSaoPaulo().data);
   }, [estado, router]);

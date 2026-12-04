@@ -106,6 +106,15 @@ const PASSOS = ["Sua área", "Como você recebe", "Sua semana", "Hora extra e fe
 export default function Comecar() {
   const estado = useEstado();
   const router = useRouter();
+  // quem cai no começo com o banco vazio, mas tem a cópia de segurança no aparelho, volta direto para os registros
+  useEffect(() => {
+    void (async () => {
+      const { recuperarCopiaLocal } = await import("../../lib/copia-local");
+      const r = await recuperarCopiaLocal().catch(() => null);
+      if (r) router.replace("/hoje");
+    })();
+  }, [router]);
+
   const [passo, setPasso] = useState(0);
   const [perfil, setPerfil] = useState<PerfilTrabalho | null>(null);
   const [valorTxt, setValorTxt] = useState("");

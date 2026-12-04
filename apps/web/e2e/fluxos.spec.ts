@@ -180,6 +180,55 @@ test("beta: convite inválido não trava o começo; opinião depois de 7 dias", 
   await expect(page.getByText(/Você já usa o Pingou há uma semana/)).toHaveCount(0);
 });
 
+test("celular limpou a memória: os registros voltam sozinhos da cópia de segurança", async ({ page }) => {
+  await fazerOnboarding(page);
+  await semearHistorico(page);
+  // a cópia é feita logo depois de gravar (e ao abrir o app)
+  await page.waitForTimeout(2500);
+  // o navegador apaga o banco do app para liberar espaço (o localStorage fica)
+  await page.goto("/robots.txt");
+  await page.evaluate(() => new Promise<void>((ok) => {
+    const r = indexedDB.deleteDatabase("ponto-pro");
+    r.onsuccess = () => ok();
+    r.onerror = () => ok();
+    r.onblocked = () => ok();
+  }));
+  await page.goto("/hoje");
+  await expect(page.getByText(/Seus registros voltaram: \d+ dias e 1 lançamento\./)).toBeVisible();
+  await expect(page).toHaveURL(/\/hoje$/);
+  const contar = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((ok) => {
+          const r = indexedDB.open("ponto-pro");
+          r.onsuccess = () => {
+            const t = r.result.transaction("registros").objectStore("registros").count();
+            t.onsuccess = () => ok(t.result);
+          };
+        }),
+    );
+  expect(await contar()).toBeGreaterThan(10);
+
+  // quem cai direto no começo com o banco vazio também volta para os registros
+  await page.goto("/robots.txt");
+  await page.evaluate(() => new Promise<void>((ok) => {
+    const r = indexedDB.deleteDatabase("ponto-pro");
+    r.onsuccess = () => ok();
+    r.onerror = () => ok();
+    r.onblocked = () => ok();
+  }));
+  await page.goto("/comecar");
+  await expect(page).toHaveURL(/\/hoje$/);
+
+  // "Apagar todos os meus dados" apaga de verdade, inclusive a cópia
+  await page.goto("/conta");
+  await page.getByRole("button", { name: /Apagar todos os meus dados/ }).click();
+  await page.getByRole("button", { name: "Sim, apagar tudo" }).click();
+  await expect(page).toHaveURL(/\/comecar$/);
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole("heading", { name: "Em que você trabalha?" })).toBeVisible();
+});
+
 test("editar um dia em Registros", async ({ page }) => {
   await fazerOnboarding(page);
   await semearHistorico(page);

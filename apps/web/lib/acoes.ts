@@ -1,5 +1,6 @@
 import type { DiaRegistro, Etapa, Feriado, ItemProducao, LancamentoProducao, Marcacoes, Obra, PerfilTrabalho } from "@ponto-pro/core";
 import { FORMATO_BACKUP } from "./marca";
+import { agendarCopiaLocal, apagarCopiaLocal } from "./copia-local";
 import { type Config, type ConferenciaSalva, type Consentimento, type DadosPessoais, db, type Preferencias } from "./db";
 import type { EquipeSalva } from "./estado";
 
@@ -27,6 +28,7 @@ async function gravar<T extends { atualizadoEm: string }>(
     await db.fila.where("[tabela+chave]").equals([tabela, chave]).delete();
     await db.fila.add({ tabela, chave, operacao: valor ? "salvar" : "apagar", em: agoraIso() });
   });
+  agendarCopiaLocal();
 }
 
 /** Grava uma configuração e coloca na fila de sincronização (só a última de cada chave). */
@@ -38,6 +40,7 @@ async function gravarConfig(chave: Config["chave"], valor: unknown) {
       await db.fila.add({ tabela: "config", chave, operacao: "salvar", em: agoraIso() });
     }
   });
+  agendarCopiaLocal();
 }
 
 /** Configurações que ficam só no aparelho (não sobem para a nuvem). */
@@ -170,6 +173,7 @@ export async function exportarDados(): Promise<Blob> {
 
 /** Manutenção ao abrir: pede armazenamento persistente (o celular não apaga o banco para liberar espaço). */
 export async function manutencao() {
+  agendarCopiaLocal();
   try {
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
   } catch {
@@ -178,6 +182,7 @@ export async function manutencao() {
 }
 
 export async function apagarTudo() {
+  apagarCopiaLocal();
   await db.delete();
   try {
     localStorage.removeItem("pp-tema");

@@ -38,6 +38,7 @@ import { ConviteCelular } from "../avisos-celular";
 import { medirUmaVez } from "../../../lib/medir";
 import { ResumoSemana } from "../resumo-semana";
 import { PedirOpiniao } from "../opiniao";
+import { AvisoSemConta } from "../aviso-sem-conta";
 
 const NOME: Record<Etapa, string> = { entrada: "Entrada", almoco: "Almoço", volta: "Volta do almoço", saida: "Saída" };
 
@@ -177,6 +178,7 @@ export default function Hoje() {
         ))}
 
         <AvisoTeste estado={estado} hoje={agora.data} />
+        <AvisoSemConta diasComRegistro={registros.filter((r) => r.marcacoes.entrada || r.tipo !== "normal").length} hoje={agora.data} />
         <ConviteCelular jaBateuPonto={registros.some((r) => !!r.marcacoes.entrada)} />
         <ResumoSemana estado={estado} hoje={agora.data} />
 

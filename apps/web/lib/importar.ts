@@ -60,6 +60,8 @@ export async function importarDados(texto: string): Promise<ResultadoImportacao>
     // com conta: a próxima sincronização envia tudo de novo e junta com o que já está na nuvem
     await db.config.delete("sincronizacao");
   });
+  const { agendarCopiaLocal } = await import("./copia-local");
+  agendarCopiaLocal();
   return { registros: registros.length, lancamentos: lancamentos.length, ignorados };
 }
 

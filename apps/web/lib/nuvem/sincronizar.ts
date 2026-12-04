@@ -104,6 +104,8 @@ export async function sincronizar(remoto: Remoto, usuario: string): Promise<void
   if (assinatura) await db.config.put({ chave: "assinatura", valor: assinatura, atualizadoEm: new Date().toISOString() });
   else await db.config.delete("assinatura");
   await gravarEstado({ ...estado, ultimaEm: new Date().toISOString() });
+  const { agendarCopiaLocal } = await import("../copia-local");
+  agendarCopiaLocal();
 }
 
 /** Ao sair da conta: os dados ficam no celular, mas a próxima conta começa do zero. */
