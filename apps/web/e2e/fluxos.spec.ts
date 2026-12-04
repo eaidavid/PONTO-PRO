@@ -672,6 +672,29 @@ test("tabela de preços: muda vários preços de uma vez e mostra o total por á
   await expect(page.getByText("2 preços salvos")).toBeVisible();
 });
 
+test("dados do Ponto Pro antigo esquecidos no celular: o Pingou acha e traz com um toque", async ({ page }) => {
+  // o app antigo guardava tudo neste navegador, na chave "ponto-v2"
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "ponto-v2",
+      JSON.stringify({
+        cfg: { nome: "José" },
+        days: { "2026-11-06": { t: ["06:50", "12:00", "13:00", "17:10"], type: "normal" }, "2026-11-05": { t: ["07:05", "12:00", "13:00", "17:20"], type: "normal" } },
+        prod: [{ d: "2026-11-06", id: "mur", q: 10, t: "fundos" }],
+        precos: { mur: 40 },
+      }),
+    );
+  });
+  await fazerOnboarding(page);
+  await expect(page.getByText(/Encontramos neste celular os seus dias e a sua produção do Ponto Pro antigo/)).toBeVisible();
+  await page.getByRole("button", { name: "Ver e trazer" }).click();
+  const painel = page.getByRole("dialog", { name: "Trazer do Ponto Pro antigo" });
+  await expect(painel.getByText(/Encontramos os dados do Ponto Pro antigo guardados neste celular/)).toBeVisible();
+  await painel.getByRole("button", { name: "Trazer 2 dias e 1 lançamento" }).click();
+  await expect(page.getByText("Pronto: 2 dias e 1 lançamento vieram do Ponto Pro antigo.")).toBeVisible();
+  await expect(page.getByText(/Encontramos neste celular os seus dias/)).toHaveCount(0);
+});
+
 test("trazer os dados do Ponto Pro antigo, sem os dias de exemplo", async ({ page }) => {
   await fazerOnboarding(page);
   const antigo = {

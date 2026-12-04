@@ -4,7 +4,7 @@ import { dataCurta } from "@ponto-pro/core";
 import { BotaoPrincipal, BottomSheet, Caixa, useToast } from "@ponto-pro/ui";
 import { ClipboardPaste, FileUp, Import } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { lancarProducao, salvarItem, salvarPerfil, salvarPessoal, salvarVariosRegistros } from "../../../lib/acoes";
 import { db } from "../../../lib/db";
 import type { Estado } from "../../../lib/estado";
@@ -25,6 +25,17 @@ export function ImportarAntigo({ aberto, onFechar, estado }: { aberto: boolean; 
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
+  const [achou, setAchou] = useState(false);
+  // o Ponto Pro antigo guardava tudo neste mesmo navegador (chave "ponto-v2"): se ainda estiver aqui, já vem preenchido
+  useEffect(() => {
+    if (!aberto) return;
+    const antigo = dadosDoPontoAntigo();
+    if (antigo && !texto.trim()) {
+      setTexto(antigo);
+      setAchou(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto]);
   // o estado do app só carrega os últimos períodos: para não pisar em dia antigo, olha o banco inteiro
   const existentes = useLiveQuery(async () => ({
     datas: (await db.registros.toCollection().primaryKeys()) as string[],
@@ -104,6 +115,11 @@ export function ImportarAntigo({ aberto, onFechar, estado }: { aberto: boolean; 
       }
     >
       <div className="flex flex-col gap-4 pb-2">
+        {achou && (
+          <p role="status" className="rounded-cartao bg-primaria-suave p-3 text-corpo font-bold">
+            Encontramos os dados do Ponto Pro antigo guardados neste celular. Confira a prévia e toque no botão abaixo.
+          </p>
+        )}
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-corpo">
           <li>Abra o Ponto Pro antigo, vá em <b>Conta</b> e toque em <b>Levar meus dados para o Pingou</b>.</li>
           <li>Toque em <b>Copiar</b> (ou baixe o arquivo).</li>
@@ -181,4 +197,16 @@ export function ImportarAntigo({ aberto, onFechar, estado }: { aberto: boolean; 
       </div>
     </BottomSheet>
   );
+}
+
+/** Dados do Ponto Pro antigo guardados neste navegador, se ainda existirem (com pelo menos um dia ou serviço). */
+export function dadosDoPontoAntigo(): string | null {
+  try {
+    const t = localStorage.getItem("ponto-v2");
+    if (!t) return null;
+    const v = JSON.parse(t) as { days?: Record<string, unknown>; prod?: unknown[] };
+    return Object.keys(v.days ?? {}).length || (v.prod ?? []).length ? t : null;
+  } catch {
+    return null;
+  }
 }
